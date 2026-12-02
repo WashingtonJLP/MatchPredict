@@ -1,17 +1,22 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { FixtureStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ScoreEngineService } from '../../common/score-engine/score-engine.service';
+import { NotificationEventsService } from '../notifications/notification-events.service';
 
 @Injectable()
 export class PredictionProcessorService {
+  private readonly logger = new Logger(PredictionProcessorService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly scoreEngine: ScoreEngineService,
+    private readonly notifications: NotificationEventsService,
   ) {}
 
   async processFixture(fixtureId: string) {
@@ -55,6 +60,7 @@ export class PredictionProcessorService {
       ...new Set(predictions.map((item) => item.userId)),
     ];
 
+    const scores = new Map<string, number>();
     const result = await this.prisma.$transaction(async (tx) => {
       const fixtureLock = await tx.fixture.updateMany({
         where: {
@@ -76,6 +82,7 @@ export class PredictionProcessorService {
 
       for (const prediction of predictions) {
         const score = this.scoreEngine.calculate(prediction, fixture);
+        scores.set(prediction.userId, score.totalPoints);
 
         await tx.prediction.update({
           where: {
@@ -96,10 +103,21 @@ export class PredictionProcessorService {
       };
     });
 
-    return {
-      fixtureId,
-      ...result,
-    };
+    if (!result.alreadyProcessed) {
+      try {
+        this.notifications.fixtureProcessed(
+          fixtureId,
+          fixture.homeGoals,
+          fixture.awayGoals,
+          scores,
+        );
+      } catch {
+        this.logger.warn(
+          'Não foi possível enfileirar a notificação de resultado.',
+        );
+      }
+    }
+    return { fixtureId, ...result };
   }
 
   private async refreshUserStanding(

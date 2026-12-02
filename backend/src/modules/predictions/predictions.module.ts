@@ -4,6 +4,7 @@ import { ScoreEngineService } from '../../common/score-engine/score-engine.servi
 import { DailyGamesModule } from '../daily-games/daily-games.module';
 import { FootballModule } from '../football/football.module';
 import { ParticipationsModule } from '../participations/participations.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PredictionProcessorService } from './prediction-processor.service';
 import { PredictionResultsScheduler } from './prediction-results.scheduler';
 import { PredictionsController } from './predictions.controller';
@@ -15,6 +16,7 @@ import { PredictionsService } from './predictions.service';
     FootballModule,
     DailyGamesModule,
     ParticipationsModule,
+    NotificationsModule,
   ],
   controllers: [PredictionsController],
   providers: [

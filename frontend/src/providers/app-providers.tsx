@@ -1,7 +1,8 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { browserPushSupport, registerPushWorker } from "@/features/notifications/push-device";
 
 import { AuthProvider } from "@/providers/auth-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
@@ -22,6 +23,10 @@ export function AppProviders({ children }: AppProvidersProps) {
         },
       }),
   );
+
+  useEffect(() => {
+    if (browserPushSupport() === "supported") void registerPushWorker().catch(() => undefined);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

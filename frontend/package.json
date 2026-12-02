@@ -16,7 +16,9 @@
     "test:statistics": "node --experimental-strip-types src/features/statistics/statistics-view.test.ts",
     "test:match-live-context": "node --experimental-strip-types --test src/features/matches/match-live-context.test.ts",
     "test:participation": "node --experimental-strip-types --test src/features/participation/*.test.ts",
-    "test:admin": "node --experimental-strip-types --test src/features/admin/*.test.ts"
+    "test:admin": "node --experimental-strip-types --test src/features/admin/*.test.ts",
+    "test:notifications": "node --experimental-strip-types --test src/features/notifications/*.test.ts",
+    "test:notifications:browser": "node scripts/notifications-browser-qa.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

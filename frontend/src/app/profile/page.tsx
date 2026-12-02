@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/shared/error-state";
 import { LoadingCard } from "@/components/shared/loading-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { AvatarEditor } from "@/features/profile/avatar-editor";
+import { NotificationSettings } from "@/features/notifications/notification-settings";
 import {
   profileSchema,
   type ProfileFormData,
@@ -140,6 +141,7 @@ export default function ProfilePage() {
             </form>
           </div>
         ) : null}
+        {meQuery.data && <NotificationSettings key={meQuery.data.id} userId={meQuery.data.id} />}
       </div>
     </DashboardShell>
   );

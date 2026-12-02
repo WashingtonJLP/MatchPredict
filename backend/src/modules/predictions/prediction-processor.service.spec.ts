@@ -3,6 +3,7 @@ import { Fixture, FixtureStatus, Prediction, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ScoreEngineService } from '../../common/score-engine/score-engine.service';
 import { PredictionProcessorService } from './prediction-processor.service';
+import { NotificationEventsService } from '../notifications/notification-events.service';
 
 describe('PredictionProcessorService', () => {
   let service: PredictionProcessorService;
@@ -15,6 +16,7 @@ describe('PredictionProcessorService', () => {
   let txPredictionUpdate: jest.Mock;
   let txStandingFindUnique: jest.Mock;
   let txStandingUpsert: jest.Mock;
+  let fixtureProcessed: jest.Mock;
 
   beforeEach(() => {
     fixtureFindUnique = jest.fn();
@@ -51,7 +53,10 @@ describe('PredictionProcessorService', () => {
       $transaction: transaction,
     } as unknown as PrismaService;
 
-    service = new PredictionProcessorService(prisma, new ScoreEngineService());
+    fixtureProcessed = jest.fn();
+    service = new PredictionProcessorService(prisma, new ScoreEngineService(), {
+      fixtureProcessed,
+    } as unknown as NotificationEventsService);
   });
 
   it('processa palpites e atualiza standings dos usuários afetados', async () => {
@@ -121,6 +126,41 @@ describe('PredictionProcessorService', () => {
       },
     });
     expect(txStandingUpsert).toHaveBeenCalledTimes(2);
+    expect(fixtureProcessed).toHaveBeenCalledTimes(1);
+    expect(fixtureProcessed).toHaveBeenCalledWith(
+      fixture.id,
+      2,
+      1,
+      new Map([
+        [predictions[0].userId, 3],
+        [predictions[1].userId, 1],
+      ]),
+    );
+    fixtureFindUnique.mockResolvedValue({
+      ...fixture,
+      processedAt: new Date(),
+    });
+    await expect(service.processFixture(fixture.id)).resolves.toMatchObject({
+      alreadyProcessed: true,
+    });
+    expect(fixtureProcessed).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserva a fixture processada quando enfileirar o push falha', async () => {
+    const fixture = createFixture({
+      homeGoals: 2,
+      awayGoals: 1,
+      status: FixtureStatus.FT,
+    });
+    fixtureFindUnique.mockResolvedValue(fixture);
+    predictionFindMany.mockResolvedValue([]);
+    fixtureProcessed.mockImplementationOnce(() => {
+      throw new Error('offline');
+    });
+    await expect(service.processFixture(fixture.id)).resolves.toMatchObject({
+      alreadyProcessed: false,
+    });
+    expect(txFixtureUpdateMany).toHaveBeenCalledTimes(1);
   });
 
   it('mantem o total natural quando o ajuste e zero', async () => {

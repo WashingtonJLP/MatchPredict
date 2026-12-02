@@ -127,6 +127,9 @@ function participants(avatarUrl) {
         }
         const json = (data) => route.fulfill({ json: data });
         const endpoint = url.pathname.slice("/api/v1".length);
+        if (endpoint === "/notifications/public-key") return json({ publicKey: null });
+        if (endpoint === "/notifications/preferences")
+          return json({ enabled: false, predictions: false, participation: false, results: false });
         if (endpoint === "/users/me/avatar") {
           assert.equal(
             req.headers().authorization,

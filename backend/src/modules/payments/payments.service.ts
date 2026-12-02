@@ -22,6 +22,7 @@ import {
   PARTICIPATION_CURRENCY,
 } from '../participations/participation-period';
 import { ParticipationPeriodsService } from '../participations/participation-periods.service';
+import { NotificationEventsService } from '../notifications/notification-events.service';
 import {
   PIX_PAYMENT_PROVIDER,
   PixChargeResult,
@@ -164,6 +165,7 @@ export class PaymentsService {
     private readonly periodsService: ParticipationPeriodsService,
     @Inject(PIX_PAYMENT_PROVIDER)
     private readonly provider: PixPaymentProvider,
+    private readonly notifications: NotificationEventsService,
   ) {}
 
   async createPix(user: AuthenticatedUser) {
@@ -521,7 +523,7 @@ export class PaymentsService {
   > {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
-        return await this.prisma.$transaction(
+        const outcome = await this.prisma.$transaction(
           async (tx) => {
             const current = await tx.payment.findUniqueOrThrow({
               where: { id: input.paymentId },
@@ -635,10 +637,22 @@ export class PaymentsService {
               },
             });
 
-            return 'activated';
+            return { userId: current.userId };
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
+        if (typeof outcome === 'string') return outcome;
+        try {
+          this.notifications.participationActivated(
+            outcome.userId,
+            input.paymentId,
+          );
+        } catch {
+          this.logger.warn(
+            'Não foi possível enfileirar a notificação de participação.',
+          );
+        }
+        return 'activated';
       } catch (error) {
         if (attempt < 2 && this.isSerializationConflict(error)) {
           continue;

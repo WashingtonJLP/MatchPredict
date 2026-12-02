@@ -21,6 +21,7 @@ import { getParticipationPeriodForDate } from '../participations/participation-p
 import { ParticipationPeriodsService } from '../participations/participation-periods.service';
 import { ParticipationsService } from '../participations/participations.service';
 import { PredictionProcessorService } from './prediction-processor.service';
+import { NotificationEventsService } from '../notifications/notification-events.service';
 import { PredictionsController } from './predictions.controller';
 import { PredictionsService } from './predictions.service';
 
@@ -192,6 +193,10 @@ describe('Prediction monthly authorization over HTTP', () => {
         ScoreEngineService,
         { provide: PrismaService, useValue: prisma },
         PredictionProcessorService,
+        {
+          provide: NotificationEventsService,
+          useValue: { fixtureProcessed: jest.fn() },
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)

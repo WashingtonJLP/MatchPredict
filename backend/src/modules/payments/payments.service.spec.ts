@@ -22,6 +22,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthenticatedUser } from '../../common/types/authenticated-user.type';
 import { ParticipationPeriodsService } from '../participations/participation-periods.service';
+import { NotificationEventsService } from '../notifications/notification-events.service';
 import { PaymentsService } from './payments.service';
 import { PaymentsController } from './payments.controller';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -51,6 +52,7 @@ describe('PaymentsService', () => {
   let txPaymentUpdateMany: jest.Mock;
   let txParticipationFindUnique: jest.Mock;
   let txParticipationCreate: jest.Mock;
+  let participationActivated: jest.Mock;
 
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(now);
@@ -109,10 +111,12 @@ describe('PaymentsService', () => {
       verifyWebhook: providerVerifyWebhook,
     };
 
+    participationActivated = jest.fn();
     service = new PaymentsService(
       prisma,
       new ParticipationPeriodsService(prisma),
       provider,
+      { participationActivated } as unknown as NotificationEventsService,
     );
   });
 
@@ -853,8 +857,24 @@ describe('PaymentsService', () => {
         }),
       );
       expect(txParticipationCreate).toHaveBeenCalledTimes(1);
+      expect(participationActivated).toHaveBeenCalledWith(userId, paymentId);
     },
   );
+
+  it('preserva a confirmação quando o enfileiramento de Web Push falha', async () => {
+    const local = reconciliationPayment();
+    paymentFindFirst.mockResolvedValueOnce(local).mockResolvedValueOnce(null);
+    providerFindPayments.mockResolvedValue([providerReceivedPayment]);
+    txPaymentFindUniqueOrThrow.mockResolvedValue(local);
+    participationActivated.mockImplementationOnce(() => {
+      throw new Error('offline');
+    });
+    await expect(service.reconcile(userId, paymentId)).resolves.toMatchObject({
+      status: PaymentStatus.PAID,
+      result: 'confirmed',
+    });
+    expect(txParticipationCreate).toHaveBeenCalledTimes(1);
+  });
 
   it('não ativa quando o Asaas ainda não possui cobrança recebida', async () => {
     paymentFindFirst.mockResolvedValue(reconciliationPayment());
@@ -1221,6 +1241,7 @@ describe('PaymentsService', () => {
       ),
     ).toHaveLength(9);
     expect(txParticipationCreate).toHaveBeenCalledTimes(1);
+    expect(participationActivated).toHaveBeenCalledTimes(1);
     expect(state).toMatchObject({
       status: PaymentStatus.PAID,
       providerPaymentId: 'pay_123',

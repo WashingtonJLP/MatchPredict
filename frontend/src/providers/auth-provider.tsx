@@ -21,6 +21,8 @@ import {
   register as registerRequest,
 } from "@/services/auth-service";
 import { getMe } from "@/services/user-service";
+import { clearPushDevice, readDeviceBinding } from "@/features/notifications/push-device";
+import { deletePushSubscriptionForSession } from "@/services/notifications-service";
 import type { LoginPayload, RegisterPayload, User } from "@/types/auth";
 
 type AuthContextValue = {
@@ -58,10 +60,25 @@ export function AuthProvider({ children }: AuthProviderProps) {
   });
 
   const logout = useCallback(() => {
-    clearStoredToken();
-    setToken(null);
-    queryClient.clear();
-    router.push("/login");
+    const finish = () => {
+      clearStoredToken();
+      setToken(null);
+      queryClient.clear();
+      router.push("/login");
+    };
+    const binding = readDeviceBinding();
+    if (!binding) { finish(); return; }
+    const storedToken = getStoredToken();
+    const work = Promise.allSettled([
+      clearPushDevice(),
+      storedToken ? deletePushSubscriptionForSession(binding.id, storedToken) : undefined,
+    ]);
+    const finishCurrentSession = () => { if (getStoredToken() === storedToken) finish(); };
+    const timer = window.setTimeout(finishCurrentSession, 2200);
+    void work.then(() => {
+      window.clearTimeout(timer);
+      finishCurrentSession();
+    });
   }, [queryClient, router]);
 
   const login = useCallback(
@@ -74,6 +91,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         queryKey: ["auth", "me"],
         queryFn: getMe,
       });
+      const binding = readDeviceBinding();
+      if (binding && binding.userId !== authenticatedUser.id) await clearPushDevice().catch(() => undefined);
 
       queryClient.setQueryData(["users", "me"], authenticatedUser);
       router.push("/dashboard");

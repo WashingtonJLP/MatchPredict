@@ -42,6 +42,7 @@ RUN npx prisma generate
 
 COPY --from=builder /app/dist ./dist
 
+RUN mkdir -p /app/.notification-data && chown node:node /app/.notification-data
 USER node
 
 EXPOSE 3000

@@ -11,6 +11,7 @@ import { FixtureStatus, Prisma, Team, WinnerType } from '@prisma/client';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { activeSeasonWhere } from '../../common/prisma/query-presets';
+import { PredictionRemindersService } from '../notifications/prediction-reminders.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { FixtureCurrentPageQueryDto } from './dto/fixture-current-page-query.dto';
 import { FixtureQueryDto } from './dto/fixture-query.dto';
@@ -199,6 +200,7 @@ export class FootballService {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly reminders: PredictionRemindersService,
   ) {}
 
   async syncLeague() {
@@ -394,6 +396,7 @@ export class FootballService {
       }
     }
 
+    void this.reminders.reconcile();
     return {
       fixturesFound: espnEvents.count,
       created,
@@ -473,6 +476,7 @@ export class FootballService {
       }
     }
 
+    void this.reminders.reconcile();
     return {
       checked: pendingFixtures.length,
       updated,

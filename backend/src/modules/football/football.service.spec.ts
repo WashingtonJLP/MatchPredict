@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { activeSeasonWhere } from '../../common/prisma/query-presets';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { FootballService } from './football.service';
+import { PredictionRemindersService } from '../notifications/prediction-reminders.service';
 
 describe('FootballService', () => {
   let service: FootballService;
@@ -74,7 +75,9 @@ describe('FootballService', () => {
       },
     } as unknown as PrismaService;
 
-    service = new FootballService(httpService, configService, prisma);
+    service = new FootballService(httpService, configService, prisma, {
+      reconcile: jest.fn(),
+    } as unknown as PredictionRemindersService);
   });
 
   it('extrai a competicao quando a ESPN retorna competitions como array', () => {
