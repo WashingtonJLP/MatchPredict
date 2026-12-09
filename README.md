@@ -178,19 +178,9 @@ npm run dev -- -p 3001
 
 ## Docker Compose
 
-O `compose.yaml` define:
+O Compose de produção entrega as duas origens ao Cloudflare Tunnel em redes Docker internas, sem publicar portas no host. O backend lê `backend/.env.production` em formato literal. O build do frontend recebe somente a URL pública da API em `NEXT_PUBLIC_API_URL`.
 
-- `backend`: porta `3000` do container exposta em `127.0.0.1:3001`;
-- `frontend`: porta `3000` do container exposta em `3002`;
-- `cloudflared`: túnel com `network_mode: host` e configuração em `./cloudflared`.
-
-O backend lê `backend/.env`. O build do frontend recebe `NEXT_PUBLIC_API_URL` a partir do ambiente usado pelo Compose.
-
-```bash
-docker compose up --build
-```
-
-Mantenha `.env`, credenciais do Asaas, configuração privada do túnel e demais segredos fora do Git.
+Para desenvolvimento local, use os comandos de backend e frontend acima. Para reconstruir ou publicar as imagens, siga o [checklist de implantação](docs/security/DEPLOYMENT-CHECKLIST.md) e valide o [isolamento externo](docs/security/NETWORK-ISOLATION.md).
 
 ## Scripts úteis
 
