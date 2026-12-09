@@ -1,0 +1,5 @@
+# Senhas ilustrativas em documentação e fixture do AuthService.
+219d0d6670e94c9c70428e79b4b717767734e1b6:docs/05-endpoints.md:generic-api-key:260
+b7e8c98dc352d9f1700ab9a56ca841280f559925:backend/src/modules/auth/auth.service.spec.ts:generic-api-key:94
+# Badge público, idêntico ao template oficial nestjs/typescript-starter.
+5ad43e235df5bd967aa821ea0455b1cca1f7cb8c:backend/README.md:generic-api-key:5

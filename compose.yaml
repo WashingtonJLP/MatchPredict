@@ -1,47 +1,104 @@
-services:
+x-hardening: &hardening
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  stop_grace_period: 30s
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "5"
 
+services:
   backend:
+    <<: *hardening
     build:
       context: ./backend
-    container_name: matchpredict-backend
     env_file:
-      - ./backend/.env
-    ports:
-      - "127.0.0.1:3001:3000"
+      - path: ${BACKEND_ENV_FILE:-./backend/.env.production}
+        format: raw
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      PUSH_REMINDER_STATE_FILE: /app/.notification-data/reminders.json
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
     volumes:
       - push-reminder-data:/app/.notification-data
-    restart: unless-stopped
+    networks:
+      - api-origin
+      - backend-egress
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/v1/healthz',{signal:AbortSignal.timeout(3000)}).then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
 
   frontend:
+    <<: *hardening
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
-    container_name: matchpredict-frontend
-    ports:
-      - "3002:3000"
-    restart: unless-stopped
-    depends_on:
-      - backend
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Defina NEXT_PUBLIC_API_URL}
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777
+      - /app/.next/cache:rw,nosuid,nodev,noexec,uid=1000,gid=1000,mode=0750
+    networks:
+      - web-origin
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/',{signal:AbortSignal.timeout(3000)}).then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
 
   cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: cloudflared-production
-    network_mode: host
-    restart: unless-stopped
+    <<: *hardening
+    build:
+      context: ./cloudflared
+    user: "65532:65532"
     environment:
       HOME: /home/nonroot
     volumes:
-      - ./cloudflared:/home/nonroot/.cloudflared
+      - type: bind
+        source: ./cloudflared/config.yml
+        target: /etc/cloudflared/config.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./cloudflared/credentials.json
+        target: /etc/cloudflared/credentials.json
+        read_only: true
+        bind:
+          create_host_path: false
     command:
       - tunnel
+      - --no-autoupdate
       - --config
-      - /home/nonroot/.cloudflared/config.yml
+      - /etc/cloudflared/config.yml
       - run
-      - matchpredict-production
-    depends_on:
-      - frontend
-      - backend
+    networks:
+      - web-origin
+      - api-origin
+      - tunnel-egress
+
+networks:
+  web-origin:
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  api-origin:
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  backend-egress:
+    enable_ipv6: false
+  tunnel-egress:
+    enable_ipv6: false
 
 volumes:
   push-reminder-data:

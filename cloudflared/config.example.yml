@@ -1,0 +1,10 @@
+tunnel: 00000000-0000-0000-0000-000000000000
+credentials-file: /etc/cloudflared/credentials.json
+metrics: 127.0.0.1:2000
+
+ingress:
+  - hostname: matchpredict.com.br
+    service: http://frontend:3000
+  - hostname: api.matchpredict.com.br
+    service: http://backend:3000
+  - service: http_status:404

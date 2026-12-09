@@ -23,6 +23,12 @@ pnpm-debug.log*
 # Environment Variables
 # ==========================
 .env
+/backend/.env.production
+/backend/.env.ci
+/cloudflared/*
+!/cloudflared/config.example.yml
+!/cloudflared/Dockerfile
+!/cloudflared/.dockerignore
 .env.local
 .env.development.local
 .env.test.local
