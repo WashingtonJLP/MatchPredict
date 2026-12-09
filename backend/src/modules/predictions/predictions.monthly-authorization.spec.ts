@@ -221,7 +221,8 @@ describe('Prediction monthly authorization over HTTP', () => {
         forbidNonWhitelisted: true,
       }),
     );
-    await app.init();
+    // Mantenha o servidor aberto até o fim da suíte, inclusive entre POSTs concorrentes.
+    await app.listen(0, '127.0.0.1');
   });
 
   beforeEach(() => {
