@@ -34,13 +34,7 @@ export type FootballCompetitionConfig = {
 
 export const FOOTBALL_COMPETITIONS: readonly FootballCompetitionConfig[] = [
   league('eng.1', 'Premier League', 'Premier League', 'england', '23'),
-  league(
-    'bra.1',
-    'Brasileirão Série A',
-    'Brasileirão Série A',
-    'brazil',
-    '85',
-  ),
+  league('bra.1', 'Brasileirão Série A', 'Brasileirão Série A', 'brazil', '85'),
   league(
     'bra.2',
     'Brasileirão Série B',

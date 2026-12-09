@@ -3,6 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+import type { RequestHandler } from 'express';
 
 import { AppModule } from './app.module';
 import {
@@ -17,6 +19,20 @@ async function bootstrap() {
   });
 
   const configService = app.get(ConfigService);
+  const production = getNodeEnv(configService) === 'production';
+  app.disable('x-powered-by');
+  app.enableShutdownHooks();
+  app.use(
+    helmet({
+      contentSecurityPolicy: production,
+      strictTransportSecurity: false,
+    }),
+  );
+  const noStore: RequestHandler = (_request, response, next) => {
+    response.setHeader('Cache-Control', 'no-store');
+    next();
+  };
+  app.use(noStore);
   const trustProxyHops = getTrustProxyHops(configService);
 
   if (trustProxyHops > 0) {
@@ -39,7 +55,7 @@ async function bootstrap() {
     origin: getCorsOrigins(configService),
   });
 
-  if (getNodeEnv(configService) !== 'production') {
+  if (!production) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('MatchPredict API')
       .setDescription('API para palpites esportivos do MatchPredict.')

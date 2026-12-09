@@ -22,7 +22,7 @@ describe('SmtpEmailProvider', () => {
       verify,
     });
     loggerErrorSpy = jest
-      .spyOn(Logger.prototype, 'error')
+      .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     loggerLogSpy = jest
       .spyOn(Logger.prototype, 'log')
@@ -40,6 +40,12 @@ describe('SmtpEmailProvider', () => {
       host: 'smtp.gmail.com',
       port: 587,
       secure: false,
+      requireTLS: true,
+      disableFileAccess: true,
+      disableUrlAccess: true,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
       auth: {
         user: 'matchpredict.app@gmail.com',
         pass: 'app-password',
@@ -69,15 +75,11 @@ describe('SmtpEmailProvider', () => {
 
     await provider.onModuleInit();
 
-    expect(loggerErrorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('host=smtp.gmail.com'),
-      expect.any(String),
-    );
-    expect(loggerErrorSpy.mock.calls[0][0]).toContain(
+    expect(loggerErrorSpy).toHaveBeenCalledWith(expect.stringContaining('535'));
+    expect(loggerErrorSpy.mock.calls[0][0]).not.toContain(
       'user=matchpredict.app@gmail.com',
     );
-    expect(loggerErrorSpy.mock.calls[0][0]).toContain('code=EAUTH');
-    expect(loggerErrorSpy.mock.calls[0][0]).toContain('responseCode=535');
+    expect(loggerErrorSpy.mock.calls[0][0]).not.toContain('Invalid login');
     expect(loggerErrorSpy.mock.calls[0][0]).not.toContain('app-password');
   });
 
@@ -118,8 +120,10 @@ describe('SmtpEmailProvider', () => {
     expect(loggerErrorSpy.mock.calls[0][0]).toContain(
       'Falha ao enviar e-mail via SMTP.',
     );
-    expect(loggerErrorSpy.mock.calls[0][0]).toContain('code=EENVELOPE');
-    expect(loggerErrorSpy.mock.calls[0][0]).toContain('responseCode=550');
+    expect(loggerErrorSpy.mock.calls[0][0]).toContain('550');
+    expect(loggerErrorSpy.mock.calls[0][0]).not.toContain(
+      'Mailbox unavailable',
+    );
     expect(loggerErrorSpy.mock.calls[0][0]).not.toContain('app-password');
   });
 });

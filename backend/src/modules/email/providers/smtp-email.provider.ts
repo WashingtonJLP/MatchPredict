@@ -34,6 +34,12 @@ export class SmtpEmailProvider implements EmailProvider, OnModuleInit {
       host: this.host,
       port: this.port,
       secure: this.secure,
+      requireTLS: !this.secure,
+      disableFileAccess: true,
+      disableUrlAccess: true,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
       auth: {
         user: this.user,
         pass: password,
@@ -44,9 +50,7 @@ export class SmtpEmailProvider implements EmailProvider, OnModuleInit {
   async onModuleInit() {
     try {
       await this.transporter.verify();
-      this.logger.log(
-        `Conexão SMTP verificada host=${this.host} port=${this.port} user=${this.user}`,
-      );
+      this.logger.log('Conexão SMTP verificada.');
     } catch (error) {
       this.logSmtpError('Falha ao verificar conexão SMTP.', error);
     }
@@ -70,42 +74,11 @@ export class SmtpEmailProvider implements EmailProvider, OnModuleInit {
   }
 
   private logSmtpError(message: string, error: unknown) {
-    const smtpError = this.normalizeSmtpError(error);
-
-    this.logger.error(
-      [
-        message,
-        `host=${this.host}`,
-        `port=${this.port}`,
-        `user=${this.user}`,
-        `code=${smtpError.code}`,
-        `responseCode=${smtpError.responseCode}`,
-        `error=${smtpError.message}`,
-      ].join(' '),
-      smtpError.stack,
+    const status = (error as { responseCode?: unknown } | null)?.responseCode;
+    this.logger.warn(
+      typeof status === 'number'
+        ? `${message} Código SMTP ${status}.`
+        : message,
     );
-  }
-
-  private normalizeSmtpError(error: unknown) {
-    if (error instanceof Error) {
-      const details = error as Error & {
-        code?: string;
-        responseCode?: number;
-      };
-
-      return {
-        code: details.code ?? 'UNKNOWN',
-        message: details.message,
-        responseCode: details.responseCode ?? 'UNKNOWN',
-        stack: details.stack,
-      };
-    }
-
-    return {
-      code: 'UNKNOWN',
-      message: String(error),
-      responseCode: 'UNKNOWN',
-      stack: undefined,
-    };
   }
 }

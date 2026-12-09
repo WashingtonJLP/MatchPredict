@@ -14,7 +14,8 @@ export function storeToken(token: string) {
   }
 
   window.localStorage.setItem(TOKEN_KEY, token);
-  document.cookie = `${TOKEN_KEY}=${token}; path=/; max-age=604800; SameSite=Lax`;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${TOKEN_KEY}=1; path=/; max-age=604800; SameSite=Lax${secure}`;
 }
 
 export function clearStoredToken() {
@@ -25,5 +26,3 @@ export function clearStoredToken() {
   window.localStorage.removeItem(TOKEN_KEY);
   document.cookie = `${TOKEN_KEY}=; path=/; max-age=0; SameSite=Lax`;
 }
-
-export const authTokenCookieName = TOKEN_KEY;

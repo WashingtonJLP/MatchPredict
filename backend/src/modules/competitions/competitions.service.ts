@@ -238,7 +238,7 @@ export class CompetitionsService {
         ),
       ),
     ]);
-    const tournamentResult = results[0] as PromiseSettledResult<EspnTournament>;
+    const tournamentResult = results[0];
     const scoreboardResults = results.slice(1) as Array<
       PromiseSettledResult<EspnScoreboardResponse>
     >;

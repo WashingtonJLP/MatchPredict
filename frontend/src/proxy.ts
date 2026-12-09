@@ -16,7 +16,7 @@ const publicAuthRoutes = ["/login", "/register"];
 const socialPreviewCrawlerPattern =
   /facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|whatsapp|telegrambot|discordbot|googlebot|bingbot/i;
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const userAgent = request.headers.get("user-agent") ?? "";
   const token = request.cookies.get(authCookieName)?.value;
@@ -27,17 +27,22 @@ export function middleware(request: NextRequest) {
 
   if (isPrivateRoute && !token) {
     if (socialPreviewCrawlerPattern.test(userAgent)) {
-      return NextResponse.rewrite(new URL("/", request.url));
+      return noStore(NextResponse.rewrite(new URL("/", request.url)));
     }
 
-    return NextResponse.redirect(new URL("/login", request.url));
+    return noStore(NextResponse.redirect(new URL("/login", request.url)));
   }
 
   if (isPublicAuthRoute && token) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return noStore(NextResponse.redirect(new URL("/dashboard", request.url)));
   }
 
-  return NextResponse.next();
+  return noStore(NextResponse.next());
+}
+
+function noStore(response: NextResponse) {
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 
 export const config = {
