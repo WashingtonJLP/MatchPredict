@@ -92,7 +92,10 @@ describe('DailyGamesService', () => {
       ['bra.2', '20260902'],
     ]);
     expect(
-      getScoreboard.mock.calls.some(([, date]) => /^\d{8}-\d{8}$/.test(date)),
+      getScoreboard.mock.calls.some(
+        ([, date]: unknown[]) =>
+          typeof date === 'string' && /^\d{8}-\d{8}$/.test(date),
+      ),
     ).toBe(false);
     expect(response.date).toBe('2026-09-01');
     expect(response.timezone).toBe('America/Sao_Paulo');
@@ -353,8 +356,8 @@ describe('DailyGamesService', () => {
       ),
     );
 
-    const [game] = (await service.findDailyGames('2026-09-01'))
-      .competitions[0].games;
+    const [game] = (await service.findDailyGames('2026-09-01')).competitions[0]
+      .games;
 
     expect(game.homeTeam.id).toBe('home-team');
     expect(game.awayTeam.id).toBe('away-team');
@@ -376,8 +379,8 @@ describe('DailyGamesService', () => {
       ),
     );
 
-    const [game] = (await service.findDailyGames('2026-09-01'))
-      .competitions[0].games;
+    const [game] = (await service.findDailyGames('2026-09-01')).competitions[0]
+      .games;
 
     expect(game.shootoutScore).toBeNull();
   });

@@ -98,11 +98,8 @@ export class AuthService {
         name: user.name,
         resetUrl: this.createPasswordResetUrl(token),
       });
-    } catch (error) {
-      this.logger.error(
-        `Falha ao enviar e-mail de redefinição para userId=${user.id}`,
-        error instanceof Error ? error.stack : undefined,
-      );
+    } catch {
+      this.logger.warn('Falha na entrega de e-mail de redefinição.');
     }
 
     return {
@@ -139,8 +136,8 @@ export class AuthService {
       !user.resetPasswordExpiresAt ||
       user.resetPasswordExpiresAt.getTime() < Date.now()
     ) {
-      await this.prisma.user.update({
-        where: { id: user.id },
+      await this.prisma.user.updateMany({
+        where: { id: user.id, resetPasswordToken: tokenHash },
         data: {
           resetPasswordToken: null,
           resetPasswordExpiresAt: null,
@@ -150,14 +147,24 @@ export class AuthService {
       throw new BadRequestException('Token expirado.');
     }
 
-    await this.prisma.user.update({
-      where: { id: user.id },
+    const password = await bcrypt.hash(resetPasswordDto.password, 10);
+    const result = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        disabledAt: null,
+        resetPasswordToken: tokenHash,
+        resetPasswordExpiresAt: { gt: new Date() },
+      },
       data: {
-        password: await bcrypt.hash(resetPasswordDto.password, 10),
+        password,
+        authVersion: { increment: 1 },
         resetPasswordToken: null,
         resetPasswordExpiresAt: null,
       },
     });
+    if (result.count !== 1) {
+      throw new BadRequestException('Token inválido.');
+    }
 
     return {
       message: 'Senha alterada com sucesso.',

@@ -11,6 +11,7 @@ describe('AuthService password reset', () => {
   let service: AuthService;
   let usersService: { findByEmail: jest.Mock };
   let userUpdate: jest.Mock;
+  let userUpdateMany: jest.Mock;
   let userFindFirst: jest.Mock;
   let emailService: { sendPasswordResetEmail: jest.Mock };
 
@@ -19,6 +20,7 @@ describe('AuthService password reset', () => {
       findByEmail: jest.fn(),
     };
     userUpdate = jest.fn();
+    userUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
     userFindFirst = jest.fn();
     emailService = {
       sendPasswordResetEmail: jest.fn(),
@@ -30,6 +32,7 @@ describe('AuthService password reset', () => {
       {
         user: {
           update: userUpdate,
+          updateMany: userUpdateMany,
           findFirst: userFindFirst,
         },
       } as unknown as PrismaService,
@@ -142,8 +145,8 @@ describe('AuthService password reset', () => {
       }),
     ).rejects.toThrow(new BadRequestException('Token expirado.'));
 
-    expect(userUpdate).toHaveBeenCalledWith({
-      where: { id: userId },
+    expect(userUpdateMany).toHaveBeenCalledWith({
+      where: { id: userId, resetPasswordToken: expect.any(String) },
       data: {
         resetPasswordToken: null,
         resetPasswordExpiresAt: null,
@@ -167,6 +170,7 @@ describe('AuthService password reset', () => {
     ).rejects.toThrow(new BadRequestException('Token inválido.'));
 
     expect(userUpdate).not.toHaveBeenCalled();
+    expect(userUpdateMany).not.toHaveBeenCalled();
   });
 
   it('atualiza senha e invalida token valido', async () => {
@@ -186,19 +190,51 @@ describe('AuthService password reset', () => {
       message: 'Senha alterada com sucesso.',
     });
 
-    expect(userUpdate).toHaveBeenCalledWith({
-      where: { id: userId },
+    expect(userUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: userId,
+        disabledAt: null,
+        resetPasswordToken: expect.any(String),
+        resetPasswordExpiresAt: { gt: expect.any(Date) },
+      },
       data: {
         password: expect.any(String),
+        authVersion: { increment: 1 },
         resetPasswordToken: null,
         resetPasswordExpiresAt: null,
       },
     });
 
-    const hashedPassword = userUpdate.mock.calls[0][0].data.password as string;
+    const hashedPassword = userUpdateMany.mock.calls[0][0].data
+      .password as string;
     await expect(bcrypt.compare('NovaSenha123', hashedPassword)).resolves.toBe(
       true,
     );
+  });
+
+  it('aceita uma única redefinição quando dois pedidos leem o mesmo token', async () => {
+    userFindFirst.mockResolvedValue({
+      id: userId,
+      disabledAt: null,
+      resetPasswordExpiresAt: new Date(Date.now() + 60_000),
+    });
+    userUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({
+      count: 0,
+    });
+    const input = {
+      token: 'token-concorrente',
+      password: 'NovaSenha123',
+      confirmPassword: 'NovaSenha123',
+    };
+    const outcomes = await Promise.allSettled([
+      service.resetPassword(input),
+      service.resetPassword(input),
+    ]);
+    expect(outcomes.map(({ status }) => status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(userUpdateMany).toHaveBeenCalledTimes(2);
   });
 });
 

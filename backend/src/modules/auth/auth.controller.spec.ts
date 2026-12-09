@@ -21,7 +21,11 @@ describe('AuthController throttling', () => {
   ] as const)(
     'sets %s throttling to %i requests per %i ms',
     (methodName, limit, ttl) => {
-      const handler = AuthController.prototype[methodName];
+      const handler: unknown = Object.getOwnPropertyDescriptor(
+        AuthController.prototype,
+        methodName,
+      )?.value;
+      if (typeof handler !== 'function') throw new Error('Handler ausente.');
 
       expect(Reflect.getMetadata(`${throttlerLimit}default`, handler)).toBe(
         limit,

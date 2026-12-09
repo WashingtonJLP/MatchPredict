@@ -58,9 +58,19 @@ export class EspnHttpClient {
   }
 
   getRef<TResponse>(url: string) {
-    const secureUrl = url.replace(/^http:\/\//, 'https://');
-
-    return this.request<TResponse>(secureUrl);
+    const reference = URL.parse(url.replace(/^http:\/\//i, 'https://'));
+    if (
+      !reference ||
+      reference.origin !== new URL(this.coreBaseUrl).origin ||
+      reference.protocol !== 'https:' ||
+      reference.username ||
+      reference.password
+    ) {
+      return Promise.reject(
+        new BadGatewayException('Referência ESPN inválida.'),
+      );
+    }
+    return this.request<TResponse>(reference.href);
   }
 
   private get<TResponse>(baseUrl: string, path: string) {
@@ -79,6 +89,7 @@ export class EspnHttpClient {
 
     const request = firstValueFrom(
       this.httpService.get<TResponse>(url, {
+        maxRedirects: 0,
         headers: {
           Accept: 'application/json',
           'User-Agent':

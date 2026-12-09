@@ -1,7 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createECDH, ECDH } from 'node:crypto';
+import { lookup } from 'node:dns';
+import { Agent } from 'node:https';
+import * as ipaddr from 'ipaddr.js';
 import * as webPush from 'web-push';
+
+export function isPublicPushAddress(value: string): boolean {
+  if (!ipaddr.isValid(value) || value.includes('%')) return false;
+  const address = ipaddr.process(value);
+  if (address.range() !== 'unicast') return false;
+  return (
+    address instanceof ipaddr.IPv4 ||
+    address.match(ipaddr.IPv6.parse('2000::'), 3)
+  );
+}
 
 export function isPushEndpoint(value: string): boolean {
   try {
@@ -44,6 +57,28 @@ export function isSubscriptionKey(value: string, size: number): boolean {
 @Injectable()
 export class WebPushProvider {
   private readonly vapid?: NonNullable<webPush.RequestOptions['vapidDetails']>;
+  private readonly agent = new Agent({
+    keepAlive: true,
+    // Use os mesmos endereços validados para abrir o socket, sem nova resolução.
+    lookup(hostname, options, callback) {
+      lookup(hostname, { ...options, all: true }, (error, answers) => {
+        if (error) return callback(error, '', 0);
+        const first = answers[0];
+        if (
+          !first ||
+          answers.some(({ address }) => !isPublicPushAddress(address))
+        ) {
+          return callback(
+            new Error('Destino DNS inválido para Web Push.'),
+            '',
+            0,
+          );
+        }
+        if (options.all) return callback(null, answers);
+        callback(null, first.address, first.family);
+      });
+    },
+  });
 
   constructor(config: ConfigService) {
     const publicKey = config.get<string>('VAPID_PUBLIC_KEY')?.trim() ?? '';
@@ -84,6 +119,7 @@ export class WebPushProvider {
     if (!this.vapid || !isPushEndpoint(subscription.endpoint)) return;
     await webPush.sendNotification(subscription, payload, {
       vapidDetails: this.vapid,
+      agent: this.agent,
       TTL: ttl,
       timeout: 5_000,
     });

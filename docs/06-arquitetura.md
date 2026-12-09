@@ -248,10 +248,10 @@ O `compose.yaml` define:
 
 | Serviço | Porta/exposição | Função |
 | --- | --- | --- |
-| `backend` | host `127.0.0.1:3001` → container `3000` | API NestJS |
-| `frontend` | host `3002` → container `3000` | aplicação Next.js |
-| `cloudflared` | `network_mode: host` | túnel para os serviços |
+| `backend` | `3000` em `api-origin` | API NestJS com egress dedicado |
+| `frontend` | `3000` em `web-origin` | aplicação Next.js sem egress direto |
+| `cloudflared` | `api-origin`, `web-origin` e rede de saída própria | túnel para os serviços |
 
-Backend e frontend usam Dockerfiles multi-stage baseados em Node.js 20 Alpine e executam como usuário `node`. O backend gera o Prisma Client no build e no estágio de produção; o frontend gera saída standalone e recebe `NEXT_PUBLIC_API_URL` como build arg.
+As imagens da aplicação usam builds multi-stage, Node.js LTS e usuário restrito. O backend gera o Prisma Client no build. O frontend gera saída standalone e recebe a URL pública da API. O túnel lê configuração e credenciais por montagens somente leitura.
 
-O arquivo de configuração do Cloudflare Tunnel é montado de `./cloudflared`; a documentação não deve registrar domínio, credencial ou token privado.
+Para controles do runtime e do host, consulte [hardening](security/HARDENING.md) e [isolamento de rede](security/NETWORK-ISOLATION.md).

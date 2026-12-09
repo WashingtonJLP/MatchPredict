@@ -315,15 +315,10 @@ export class DailyGamesService {
 
     const competitorByTeamId = (teamId: string) =>
       competitors.find(
-        (competitor) =>
-          (competitor.team?.id ?? competitor.id ?? '') === teamId,
+        (competitor) => (competitor.team?.id ?? competitor.id ?? '') === teamId,
       );
-    const home = this.parseScore(
-      competitorByTeamId(homeTeamId)?.shootoutScore,
-    );
-    const away = this.parseScore(
-      competitorByTeamId(awayTeamId)?.shootoutScore,
-    );
+    const home = this.parseScore(competitorByTeamId(homeTeamId)?.shootoutScore);
+    const away = this.parseScore(competitorByTeamId(awayTeamId)?.shootoutScore);
 
     return home !== null && away !== null ? { home, away } : null;
   }
