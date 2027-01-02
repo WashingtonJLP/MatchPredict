@@ -271,7 +271,7 @@ describe('PaymentsService', () => {
     expect(providerCreatePixCharge).toHaveBeenCalledWith({
       amountCents: 2500,
       currency: 'BRL',
-      description: 'ParticipaÃ§Ã£o mensal 10/2026',
+      description: 'Participação mensal 10/2026',
       externalReference: paymentId,
       expiresAt,
     });
@@ -295,16 +295,71 @@ describe('PaymentsService', () => {
     );
   });
 
-  it('nÃ£o persiste Payment quando o provider nÃ£o estÃ¡ configurado', async () => {
+  it('gera o PIX de janeiro no primeiro instante do ano em São Paulo', async () => {
+    const startsAt = new Date('2027-01-01T03:00:00.000Z');
+    const endsAt = new Date('2027-02-01T03:00:00.000Z');
+    const januaryExpiration = new Date('2027-01-01T03:30:00.000Z');
+    const january = {
+      referenceYear: 2027,
+      referenceMonth: 1,
+      startsAt,
+      endsAt,
+    };
+    jest.setSystemTime(startsAt);
+    periodUpsert.mockImplementationOnce(({ create }) => ({
+      ...period,
+      ...create,
+    }));
+    providerCreatePixCharge.mockResolvedValue({
+      ...staticQrResult,
+      expiresAt: januaryExpiration,
+    });
+    paymentUpdate.mockResolvedValue(
+      paymentWithQr({ period: january, expiresAt: januaryExpiration }),
+    );
+
+    await expect(service.createPix(user)).resolves.toMatchObject({
+      status: PaymentStatus.PENDING,
+      amountCents: 2500,
+      pixCopyPaste: 'pix-payload',
+      pixQrCode: 'base64-image',
+      expiresAt: januaryExpiration,
+    });
+    expect(periodUpsert).toHaveBeenCalledWith({
+      where: {
+        referenceYear_referenceMonth: {
+          referenceYear: 2027,
+          referenceMonth: 1,
+        },
+      },
+      update: {},
+      create: {
+        ...january,
+        participationFeeCents: 2500,
+        status: ParticipationPeriodStatus.OPEN,
+      },
+    });
+    expect(providerCreatePixCharge).toHaveBeenCalledWith({
+      amountCents: 2500,
+      currency: 'BRL',
+      description: 'Participação mensal 01/2027',
+      externalReference: paymentId,
+      expiresAt: januaryExpiration,
+    });
+  });
+
+  it('retorna a mensagem em português antes de persistir um pagamento sem configuração', async () => {
     providerIsConfigured.mockReturnValue(false);
 
     await expect(service.createPix(user)).rejects.toMatchObject({
       response: expect.objectContaining({
         code: 'PIX_PROVIDER_NOT_CONFIGURED',
+        message: 'A integração PIX está incompleta. Nenhum QR Code foi criado.',
       }),
     });
     expect(periodUpsert).not.toHaveBeenCalled();
     expect(txPaymentCreate).not.toHaveBeenCalled();
+    expect(providerCreatePixCharge).not.toHaveBeenCalled();
   });
 
   it('nÃ£o gera QR quando a participaÃ§Ã£o jÃ¡ estÃ¡ ativa', async () => {
@@ -559,7 +614,7 @@ describe('PaymentsService', () => {
     expect(txParticipationCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('webhook duplicado Ã© idempotente e nÃ£o duplica Participation', async () => {
+  it('webhook duplicado ativa a participação e enfileira Web Push uma única vez', async () => {
     providerVerifyWebhook.mockResolvedValue(receivedEvent);
     paymentFindFirst.mockResolvedValue(webhookPayment());
     txPaymentFindUniqueOrThrow
@@ -581,6 +636,8 @@ describe('PaymentsService', () => {
     ).resolves.toEqual({ received: true, alreadyProcessed: true });
 
     expect(txParticipationCreate).toHaveBeenCalledTimes(1);
+    expect(participationActivated).toHaveBeenCalledTimes(1);
+    expect(participationActivated).toHaveBeenCalledWith(userId, paymentId);
   });
 
   it('dez webhooks simultÃ¢neos ativam uma Ãºnica Participation', async () => {

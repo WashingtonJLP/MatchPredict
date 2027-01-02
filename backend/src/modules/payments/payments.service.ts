@@ -23,6 +23,7 @@ import {
 } from '../participations/participation-period';
 import { ParticipationPeriodsService } from '../participations/participation-periods.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
+import { PixProviderNotConfiguredException } from './pix-provider-not-configured.exception';
 import {
   PIX_PAYMENT_PROVIDER,
   PixChargeResult,
@@ -219,7 +220,7 @@ export class PaymentsService {
       charge = await this.provider.createPixCharge({
         amountCents: MONTHLY_PARTICIPATION_FEE_CENTS,
         currency: PARTICIPATION_CURRENCY,
-        description: `ParticipaÃ§Ã£o mensal ${String(period.referenceMonth).padStart(2, '0')}/${period.referenceYear}`,
+        description: `Participação mensal ${String(period.referenceMonth).padStart(2, '0')}/${period.referenceYear}`,
         externalReference: payment.id,
         expiresAt: requestedExpiration,
       });
@@ -300,7 +301,7 @@ export class PaymentsService {
     });
 
     if (!payment) {
-      throw new NotFoundException('Pagamento nÃ£o encontrado.');
+      throw new NotFoundException('Pagamento não encontrado.');
     }
 
     return this.toStatusResponse(payment);
@@ -817,7 +818,7 @@ export class PaymentsService {
             if (participation?.status === ParticipationStatus.ACTIVE) {
               throw new ConflictException({
                 code: 'PARTICIPATION_ALREADY_ACTIVE',
-                message: 'Sua participaÃ§Ã£o neste perÃ­odo jÃ¡ estÃ¡ ativa.',
+                message: 'Sua participação neste período já está ativa.',
               });
             }
 
@@ -873,7 +874,7 @@ export class PaymentsService {
       }
     }
 
-    throw new ConflictException('NÃ£o foi possÃ­vel reservar a cobranÃ§a PIX.');
+    throw new ConflictException('Não foi possível reservar a cobrança PIX.');
   }
 
   private async markDefinitiveCreationFailure(paymentId: string) {
@@ -909,7 +910,7 @@ export class PaymentsService {
     if (expiresAt.getTime() <= now.getTime()) {
       throw new ConflictException({
         code: 'PARTICIPATION_PERIOD_ENDED',
-        message: 'O perÃ­odo mensal jÃ¡ foi encerrado.',
+        message: 'O período mensal já foi encerrado.',
       });
     }
 
@@ -987,11 +988,7 @@ export class PaymentsService {
 
   private ensureProviderIsConfigured() {
     if (!this.provider.isConfigured()) {
-      throw new ServiceUnavailableException({
-        code: 'PIX_PROVIDER_NOT_CONFIGURED',
-        message:
-          'A integraÃ§Ã£o PIX estÃ¡ incompleta. Nenhum QR Code foi criado.',
-      });
+      throw new PixProviderNotConfiguredException();
     }
   }
 
@@ -999,7 +996,7 @@ export class PaymentsService {
     if (feeCents !== MONTHLY_PARTICIPATION_FEE_CENTS) {
       throw new ServiceUnavailableException({
         code: 'INVALID_PARTICIPATION_FEE',
-        message: 'O valor da participaÃ§Ã£o estÃ¡ inconsistente.',
+        message: 'O valor da participação está inconsistente.',
       });
     }
   }
@@ -1033,7 +1030,7 @@ export class PaymentsService {
     ) {
       throw new BadRequestException({
         code: 'ASAAS_PAYMENT_MISMATCH',
-        message: 'O pagamento recebido nÃ£o corresponde Ã  participaÃ§Ã£o.',
+        message: 'O pagamento recebido não corresponde à participação.',
       });
     }
   }
@@ -1111,7 +1108,7 @@ export class PaymentsService {
     return new ServiceUnavailableException({
       code: 'PIX_CREATION_INCONCLUSIVE',
       message:
-        'NÃ£o foi possÃ­vel confirmar a criaÃ§Ã£o do PIX. Tente novamente mais tarde.',
+        'Não foi possível confirmar a criação do PIX. Tente novamente mais tarde.',
     });
   }
 
@@ -1119,7 +1116,7 @@ export class PaymentsService {
     return new ServiceUnavailableException({
       code: 'PIX_PROVIDER_UNAVAILABLE',
       message:
-        'NÃ£o foi possÃ­vel criar o PIX agora. Tente novamente mais tarde.',
+        'Não foi possível criar o PIX agora. Tente novamente mais tarde.',
     });
   }
 

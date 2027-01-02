@@ -9,6 +9,7 @@ import { HttpService } from '@nestjs/axios';
 import { AxiosError } from 'axios';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { firstValueFrom } from 'rxjs';
+import { PixProviderNotConfiguredException } from '../pix-provider-not-configured.exception';
 import {
   CreatePixChargeInput,
   PixChargeResult,
@@ -150,14 +151,14 @@ export class AsaasPaymentProvider implements PixPaymentProvider {
     this.assertWebhookToken(request.headers);
 
     if (!isRecord(request.body)) {
-      throw this.invalidWebhook('Payload do webhook Asaas invÃ¡lido.');
+      throw this.invalidWebhook('Payload do webhook Asaas inválido.');
     }
 
     const providerEventId = readNonEmptyString(request.body.id);
     const eventType = readNonEmptyString(request.body.event);
 
     if (!eventType) {
-      throw this.invalidWebhook('Evento do webhook Asaas invÃ¡lido.');
+      throw this.invalidWebhook('Evento do webhook Asaas inválido.');
     }
 
     if (eventType !== 'PAYMENT_RECEIVED') {
@@ -169,7 +170,7 @@ export class AsaasPaymentProvider implements PixPaymentProvider {
     }
 
     if (!providerEventId || !isRecord(request.body.payment)) {
-      throw this.invalidWebhook('Pagamento do webhook Asaas invÃ¡lido.');
+      throw this.invalidWebhook('Pagamento do webhook Asaas inválido.');
     }
 
     const payment = request.body.payment;
@@ -193,7 +194,7 @@ export class AsaasPaymentProvider implements PixPaymentProvider {
 
     if (billingType !== 'PIX' && providerReference) {
       throw this.invalidWebhook(
-        'Pagamento relacionado ao PIX com mÃ©todo inconsistente.',
+        'Pagamento relacionado ao PIX com método inconsistente.',
       );
     }
 
@@ -283,11 +284,7 @@ export class AsaasPaymentProvider implements PixPaymentProvider {
 
   private assertConfigured() {
     if (!this.isConfigured()) {
-      throw new ServiceUnavailableException({
-        code: 'PIX_PROVIDER_NOT_CONFIGURED',
-        message:
-          'A integraÃ§Ã£o PIX estÃ¡ incompleta. Nenhum QR Code foi criado.',
-      });
+      throw new PixProviderNotConfiguredException();
     }
   }
 
@@ -305,7 +302,7 @@ export class AsaasPaymentProvider implements PixPaymentProvider {
     ) {
       throw new ServiceUnavailableException({
         code: 'PIX_WEBHOOK_NOT_CONFIGURED',
-        message: 'A autenticaÃ§Ã£o do webhook PIX estÃ¡ incompleta.',
+        message: 'A autenticação do webhook PIX está incompleta.',
       });
     }
   }
@@ -319,7 +316,7 @@ export class AsaasPaymentProvider implements PixPaymentProvider {
     if (!received || !constantTimeEquals(received, expected)) {
       throw new UnauthorizedException({
         code: 'INVALID_ASAAS_WEBHOOK_TOKEN',
-        message: 'Webhook Asaas nÃ£o autenticado.',
+        message: 'Webhook Asaas não autenticado.',
       });
     }
   }

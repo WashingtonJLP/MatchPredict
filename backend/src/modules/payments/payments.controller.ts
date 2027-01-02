@@ -36,7 +36,7 @@ export class PaymentsController {
   }
 
   @Get('me/current-pix')
-  @ApiOperation({ summary: 'Retomar meu PIX mensal pendente e vÃ¡lido' })
+  @ApiOperation({ summary: 'Retomar meu PIX mensal pendente e válido' })
   findCurrentPix(@CurrentUser() user: AuthenticatedUser) {
     return this.paymentsService.findCurrentPix(user.id);
   }

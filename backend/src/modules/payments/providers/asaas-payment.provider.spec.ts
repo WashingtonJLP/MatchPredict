@@ -25,28 +25,6 @@ describe('AsaasPaymentProvider', () => {
 
   it('considera configurado o ambiente Sandbox completo', () => {
     expect(provider.isConfigured()).toBe(true);
-    expect(
-      createProvider(
-        { ...validConfig, ASAAS_PIX_ADDRESS_KEY: '' },
-        post,
-      ).isConfigured(),
-    ).toBe(false);
-    expect(
-      createProvider(
-        { ...validConfig, ASAAS_WEBHOOK_TOKEN: '' },
-        post,
-      ).isConfigured(),
-    ).toBe(false);
-    expect(
-      createProvider(
-        {
-          ...validConfig,
-          ASAAS_BASE_URL: 'https://forbidden-provider.example/v3',
-          ASAAS_API_KEY: 'invalid-key-for-forbidden-host',
-        },
-        post,
-      ).isConfigured(),
-    ).toBe(false);
   });
 
   it('considera configurado o ambiente de Produção completo', () => {
@@ -79,7 +57,15 @@ describe('AsaasPaymentProvider', () => {
       },
       { ...validConfig, ASAAS_API_KEY: '$aact_hmlg_' },
       { ...validConfig, ASAAS_API_KEY: '' },
+      { ...validConfig, ASAAS_API_KEY: `'${validConfig.ASAAS_API_KEY}'` },
       { ...validConfig, ASAAS_BASE_URL: '' },
+      { ...validConfig, ASAAS_BASE_URL: `"${validConfig.ASAAS_BASE_URL}"` },
+      { ...validConfig, ASAAS_PIX_ADDRESS_KEY: ' ' },
+      { ...validConfig, ASAAS_WEBHOOK_TOKEN: '' },
+      { ...validConfig, ASAAS_WEBHOOK_TOKEN: 'x'.repeat(31) },
+      { ...validConfig, ASAAS_WEBHOOK_TOKEN: 'x'.repeat(256) },
+      { ...validConfig, ASAAS_WEBHOOK_TOKEN: `${webhookToken} x` },
+      { ...validConfig, ASAAS_WEBHOOK_TOKEN: validConfig.ASAAS_API_KEY },
     ];
 
     for (const config of invalidConfigs) {
@@ -87,7 +73,7 @@ describe('AsaasPaymentProvider', () => {
     }
   });
 
-  it('falha com mensagem segura quando a configuraÃ§Ã£o estÃ¡ incompleta', async () => {
+  it('falha com mensagem segura em português quando a configuração está incompleta', async () => {
     provider = createProvider(
       { ...validConfig, ASAAS_PIX_ADDRESS_KEY: '' },
       post,
@@ -96,6 +82,7 @@ describe('AsaasPaymentProvider', () => {
     await expect(provider.createPixCharge(createInput)).rejects.toMatchObject({
       response: expect.objectContaining({
         code: 'PIX_PROVIDER_NOT_CONFIGURED',
+        message: 'A integração PIX está incompleta. Nenhum QR Code foi criado.',
       }),
     });
     expect(post).not.toHaveBeenCalled();

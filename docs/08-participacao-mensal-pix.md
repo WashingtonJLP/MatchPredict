@@ -320,6 +320,42 @@ Combinação cruzada entre URL e prefixo de chave é recusada. A chave PIX e o t
 
 Nenhuma credencial, payload privado ou valor real de variável de ambiente deve ser incluído na documentação ou versionado.
 
+### Diagnóstico no TrueNAS
+
+`PIX_PROVIDER_NOT_CONFIGURED` na criação do PIX é retornado antes de consultar o banco ou enviar o pedido ao Asaas. Verifique as variáveis efetivamente carregadas no contêiner em execução. O Compose atual lê `BACKEND_ENV_FILE` ou, por padrão, `backend/.env.production`, com `format: raw`. Nesse formato, use `NOME=valor` sem aspas externas nem comentários no fim da linha. O `$` da chave de API é literal. [Formato `env_file` do Docker Compose](https://docs.docker.com/reference/compose-file/services/#format)
+
+No host que executa a stack, identifique o contêiner do backend do MatchPredict e substitua `NOME_DO_BACKEND`. A saída mostra somente resultados booleanos e o ambiente reconhecido. A checagem lê o ambiente e encerra o processo, sem carregar a aplicação, acessar o banco ou chamar o Asaas.
+
+```sh
+docker compose version
+docker ps --filter label=com.docker.compose.service=backend --format '{{.Names}}'
+docker exec -i NOME_DO_BACKEND /usr/local/bin/node - <<'NODE'
+const url = process.env.ASAAS_BASE_URL?.trim().replace(/\/+$/, '') || '';
+const apiKey = process.env.ASAAS_API_KEY?.trim() || '';
+const pixKey = process.env.ASAAS_PIX_ADDRESS_KEY?.trim() || '';
+const token = process.env.ASAAS_WEBHOOK_TOKEN?.trim() || '';
+const prefixes = {
+  'https://api.asaas.com/v3': '$aact_prod_',
+  'https://api-sandbox.asaas.com/v3': '$aact_hmlg_',
+};
+const prefix = Object.hasOwn(prefixes, url) ? prefixes[url] : '';
+console.log({
+  ambiente: !prefix ? 'URL ausente ou inválida' :
+    url === 'https://api.asaas.com/v3' ? 'produção' : 'sandbox',
+  apiKeyPresente: Boolean(apiKey),
+  apiKeyCombinaComAmbiente: Boolean(prefix && apiKey.startsWith(prefix) && apiKey.length > prefix.length),
+  chavePixPresente: Boolean(pixKey),
+  tokenWebhookPresente: Boolean(token),
+  tokenWebhookTamanhoValido: token.length >= 32 && token.length <= 255,
+  tokenWebhookSemEspacos: Boolean(token) && !/\s/.test(token),
+  tokenWebhookDiferenteDaApiKey: Boolean(token) && token !== apiKey,
+  algumValorComAspasExternas: [url, apiKey, pixKey, token].some(value => /^["']|["']$/.test(value)),
+});
+NODE
+```
+
+Em produção, espere `ambiente: 'produção'`, `algumValorComAspasExternas: false` e as demais verificações `true`. Se as verificações passarem e o mesmo erro persistir, confirme se a requisição chega ao contêiner inspecionado e qual imagem está em execução com `docker inspect --format '{{.Image}}' NOME_DO_BACKEND`. No painel Asaas, confirme que a API key está ativa e autorizada para criar QR Codes, que a chave PIX pertence à conta recebedora e que o webhook `PAYMENT_RECEIVED` aponta para `/api/v1/payments/webhook/asaas` com o token dedicado. Essas verificações no painel complementam a validação local, que verifica o formato da configuração.
+
 ## Banco e migrations
 
 A fundação do fluxo foi criada pela migration `20261005120000_add_monthly_participations`, que adicionou enums, tabelas, FKs restritivas, constraints de valor e datas, unicidades de correlação e o índice parcial de um `PENDING` por usuário e período.

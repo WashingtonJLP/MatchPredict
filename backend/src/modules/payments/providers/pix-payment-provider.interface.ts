@@ -51,7 +51,7 @@ export type VerifiedPixWebhookEvent =
 export class PixProviderRequestError extends Error {
   constructor(
     readonly outcome: 'definitive' | 'unknown',
-    message = 'Falha segura na comunicaÃ§Ã£o com o provedor PIX.',
+    message = 'Falha segura na comunicação com o provedor PIX.',
   ) {
     super(message);
     this.name = 'PixProviderRequestError';
